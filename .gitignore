@@ -8,14 +8,11 @@ backend/ml_model/saved_model/
 backend/ml_model/saved_model2/
 backend/checkpoints/
 
-# Frontend/node (very important)
+# Frontend/node
 node_modules/
 dist/
 build/
 
-# Logs & misc
 *.log
-
-# Environment
 venv/
 .env
