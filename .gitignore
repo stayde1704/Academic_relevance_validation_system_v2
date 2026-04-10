@@ -1,6 +1,7 @@
 # Python cache
 __pycache__/
 *.pyc
+checkpoints
 
 # ML artifacts
 backend/ml_model/data/
@@ -19,3 +20,5 @@ build/
 # Environment
 venv/
 .env
+
+Scifact

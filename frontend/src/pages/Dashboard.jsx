@@ -9,7 +9,7 @@ import "../App.css";
 const PAPERS_PER_PAGE = 40;
 
 function applyFilters(references, filters) {
-  return references.filter((ref) => {
+  let result = references.filter((ref) => {
     if (filters.openAccess && !ref.open_access?.is_oa) return false;
     if (filters.yearFrom && ref.year && ref.year < Number(filters.yearFrom))
       return false;
@@ -22,13 +22,39 @@ function applyFilters(references, filters) {
       ref.status === "invalid_metadata"
     )
       return false;
+    if (
+      filters.mlRelevance !== "all" &&
+      ref.ml_relevance !== filters.mlRelevance
+    )
+      return false;
     return true;
   });
+
+  // Sorting
+  if (filters.sortBy !== "default") {
+    result = [...result].sort((a, b) => {
+      let valA, valB;
+      if (filters.sortBy === "year") {
+        valA = a.year || 0;
+        valB = b.year || 0;
+      } else if (filters.sortBy === "citations") {
+        valA = a.citations || 0;
+        valB = b.citations || 0;
+      } else if (filters.sortBy === "title") {
+        valA = (a.title || "").toLowerCase();
+        valB = (b.title || "").toLowerCase();
+        return filters.sortOrder === "asc"
+          ? valA.localeCompare(valB)
+          : valB.localeCompare(valA);
+      }
+      return filters.sortOrder === "asc" ? valA - valB : valB - valA;
+    });
+  }
+  return result;
 }
 
 function Dashboard() {
   const [query, setQuery] = useState("");
-  const [instruction, setInstruction] = useState("");
 
   const allReferencesRef = useRef([]);
   const [allReferences, setAllReferences] = useState([]);
@@ -44,6 +70,9 @@ function Dashboard() {
     openAccess: false,
     yearFrom: "",
     yearTo: "",
+    mlRelevance: "all",
+    sortBy: "default",
+    sortOrder: "desc",
   });
 
   const filteredReferences = useMemo(
@@ -92,7 +121,6 @@ function Dashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           query,
-          instruction: instruction.trim(),
           batch: batchNumber,
         }),
       });
@@ -100,6 +128,7 @@ function Dashboard() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let completed = false;  
 
       while (true) {
         let value, done;
@@ -109,7 +138,7 @@ function Dashboard() {
           if (e.name === "AbortError") break;
           throw e;
         }
-        if (done) break;
+        if (done || completed) break;
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
@@ -158,12 +187,19 @@ function Dashboard() {
                 [event.ml_relevance]: (prev[event.ml_relevance] || 0) + 1,
               }),
             }));
+          // } else if (event.type === "complete") {
+          //   setStreaming(false);
+          //   setLoading(false);
+          //   // show Load More only if this batch returned a full 200 papers
+          //   setHasMore(event.total === 200);
+          //   console.log(`✅ Batch ${event.batch} done: ${event.total} papers`);
+          // }
           } else if (event.type === "complete") {
-            setStreaming(false);
-            setLoading(false);
-            // show Load More only if this batch returned a full 1000 papers
-            setHasMore(event.total === 1000);
-            console.log(`✅ Batch ${event.batch} done: ${event.total} papers`);
+              setStreaming(false);
+              setLoading(false);
+              setHasMore(event.total === 200);
+              completed = true;
+              console.log(`✅ Batch ${event.batch} done: ${event.total} papers`);
           }
         }
       }
@@ -207,8 +243,6 @@ function Dashboard() {
         <QueryInput
           query={query}
           setQuery={setQuery}
-          instruction={instruction}
-          setInstruction={setInstruction}
           handleGenerate={() => {
             setCurrentBatch(1);
             handleLoadBatch(1);

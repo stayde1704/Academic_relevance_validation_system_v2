@@ -7,3 +7,16 @@
 @import './styles/feedbackPage.css';
 @import './styles/scroll.css';
 
+.left-panel {
+  overflow-y: auto;
+  max-height: calc(100vh - 120px);
+  position: sticky;
+  top: 20px;
+}
+
+.right-panel {
+  overflow-y: auto;
+  max-height: calc(100vh - 120px);
+  position: sticky;
+  top: 20px;
+}

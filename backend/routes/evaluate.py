@@ -3,6 +3,8 @@ from utils.openalex_client import fetch_papers
 from utils.doi_handler import clean_doi
 from utils.reference_validator import evaluate_reference
 from ml_model import classify_paper, get_scorer
+from sklearn.metrics.pairwise import cosine_similarity
+from utils.query_parser import parse_query, apply_post_filters
 import requests
 import json
 
@@ -36,15 +38,22 @@ def evaluate_stream():
     if not data or "query" not in data:
         return jsonify({"error": "Query required"}), 400
 
-    query        = data["query"]
-    instruction  = data.get("instruction", "").strip()
-    use_ml       = bool(instruction)
+    raw_query    = data["query"]
     batch_number = data.get("batch", 1)
 
-    if use_ml:
-        get_scorer()
+    parsed       = parse_query(raw_query)
+    query        = parsed["openalex_query"]
+    instruction  = parsed["ml_instruction"]
+    inclusions   = parsed["inclusions"]
+    exclusions   = parsed["exclusions"]
+    doc_type     = parsed["doc_type"]
+    author       = parsed["author"]
+    is_title     = parsed["is_title_query"]
+    use_ml       = True
 
-    PAGE_BATCH = 5   
+    get_scorer()
+
+    PAGE_BATCH = 1
     start_page = (batch_number - 1) * PAGE_BATCH + 1
     end_page   = batch_number * PAGE_BATCH
 
@@ -52,13 +61,46 @@ def evaluate_stream():
         total_sent = 0
         all_papers = []
 
-        # ── Phase 1: stream all papers immediately ────────────────────────
         for page in range(start_page, end_page + 1):
-            params = {
-                "search": query.strip(),
-                "per_page": 200,
-                "page": page
-            }
+            type_filter = f"type:{doc_type}" if doc_type else None
+
+            if author:
+                author_filter = f'author.search:{author}'
+    
+                # If there's ALSO a topic query, add it as search param
+                if query.strip():
+                    params = {
+                        "search": query.strip(),
+                        "filter": ",".join(filter(None, [author_filter, type_filter])),
+                        "per_page": 200,
+                        "page": page
+                    }
+                else:
+                    # Author-only search (no topic)
+                    params = {
+                        "filter": ",".join(filter(None, [author_filter, type_filter])),
+                        "per_page": 200,
+                        "page": page
+                    }
+            elif is_title:
+                title_filter = f"title.search:{query.strip()}"
+                params = {
+                    "filter": ",".join(filter(None, [title_filter, type_filter])),
+                    "per_page": 200,
+                    "page": page
+                }
+            else:
+                search_query = query.strip()
+                if inclusions:
+                    search_query = f"{search_query} {' '.join(inclusions)}"
+                
+                params = {
+                    "search": search_query.strip(),
+                    "per_page": 200,
+                    "page": page,
+                    **({"filter": type_filter} if type_filter else {})
+                }
+
             try:
                 response = requests.get(
                     "https://api.openalex.org/works",
@@ -81,18 +123,18 @@ def evaluate_stream():
                     open_access_info = item.get("open_access") or {}
 
                     paper = {
-                        "title":    item.get("display_name"),
-                        "year":     item.get("publication_year"),
-                        "doi":      paper_doi,
+                        "title":     item.get("display_name"),
+                        "year":      item.get("publication_year"),
+                        "doi":       paper_doi,
                         "citations": item.get("cited_by_count"),
-                        "venue":    source.get("display_name"),
-                        "url":      paper_url,
-                        "authors":  [
+                        "venue":     source.get("display_name"),
+                        "url":       paper_url,
+                        "authors":   [
                             a.get("author", {}).get("display_name")
                             for a in item.get("authorships", [])
                         ],
                         "status":       "pending",
-                        "ml_relevance": "pending" if use_ml else "skipped",
+                        "ml_relevance": "pending",
                         "open_access": {
                             "is_oa":     open_access_info.get("is_oa", False),
                             "oa_status": open_access_info.get("oa_status"),
@@ -123,30 +165,31 @@ def evaluate_stream():
 
         print(f"✅ {total_sent} papers streamed. Starting validation...")
 
-        # ── Phase 2: batch validate + ML score ───────────────────────────
-        from sklearn.metrics.pairwise import cosine_similarity
+        all_papers_data  = [p["paper"] for p in all_papers]
+        filtered_data    = apply_post_filters(all_papers_data, inclusions, exclusions)
+        filtered_indices = {p["index"] for p in filtered_data}
+        all_papers       = [p for p in all_papers if p["index"] in filtered_indices]
+
+        print(f"📊 After post-filter: {len(all_papers)} papers remain")
 
         BATCH_SIZE = 32
         for i in range(0, len(all_papers), BATCH_SIZE):
             batch = all_papers[i:i + BATCH_SIZE]
-            print(f"🔍 Validating batch {i//BATCH_SIZE + 1}/{(len(all_papers)-1)//BATCH_SIZE + 1}")
+            print(f"🔍 Validating batch {i//BATCH_SIZE + 1}/{max(1, (len(all_papers)-1)//BATCH_SIZE + 1)}")
 
-            if use_ml:
-                scorer       = get_scorer()
-                instr_texts  = [f"query: {instruction}" for _ in batch]
-                paper_texts  = [
-                    f"passage: {(b['paper'].get('title') or '')} {(b['paper'].get('abstract') or '')}".strip()
-                    for b in batch
-                ]
-                instr_vecs  = scorer.model.encode(instr_texts,  batch_size=BATCH_SIZE, convert_to_numpy=True)
-                paper_vecs  = scorer.model.encode(paper_texts,  batch_size=BATCH_SIZE, convert_to_numpy=True)
-                scores      = [
-                    float(cosine_similarity([instr_vecs[j]], [paper_vecs[j]])[0][0])
-                    for j in range(len(batch))
-                ]
-                ml_statuses = [scorer.classify_from_score(s) for s in scores]
-            else:
-                ml_statuses = ["skipped"] * len(batch)
+            scorer      = get_scorer()
+            instr_texts = [f"query: {instruction}" for _ in batch]
+            paper_texts = [
+                f"passage: {(b['paper'].get('title') or '')} {(b['paper'].get('abstract') or '')}".strip()
+                for b in batch
+            ]
+            instr_vecs  = scorer.model.encode(instr_texts, batch_size=BATCH_SIZE, convert_to_numpy=True)
+            paper_vecs  = scorer.model.encode(paper_texts, batch_size=BATCH_SIZE, convert_to_numpy=True)
+            scores      = [
+                float(cosine_similarity([instr_vecs[j]], [paper_vecs[j]])[0][0])
+                for j in range(len(batch))
+            ]
+            ml_statuses = [scorer.classify_from_score(s) for s in scores]
 
             for j, item in enumerate(batch):
                 try:
@@ -154,12 +197,10 @@ def evaluate_stream():
                         val_status = "invalid_metadata"
                     else:
                         val_status = evaluate_reference(item["paper_url"], item["paper_doi"])
-
                     yield f"data: {json.dumps({'type': 'status_update', 'index': item['index'], 'status': val_status, 'ml_relevance': ml_statuses[j]})}\n\n"
                 except Exception as e:
                     yield f"data: {json.dumps({'type': 'status_update', 'index': item['index'], 'status': 'broken', 'ml_relevance': 'skipped'})}\n\n"
 
-        # ── Done ──────────────────────────────────────────────────────────
         yield f"data: {json.dumps({'type': 'complete', 'total': total_sent, 'batch': batch_number})}\n\n"
         print(f"🎉 Batch {batch_number} done: {total_sent} papers")
 
