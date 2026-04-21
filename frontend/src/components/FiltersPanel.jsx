@@ -104,12 +104,12 @@ function FiltersPanel({ filters, setFilters }) {
 
       {/* SORT */}
       <div className="filter-section">
-        <strong>Sort By</strong>
         <select
           value={localFilters.sortBy}
           onChange={(e) => updateLocalFilter("sortBy", e.target.value)}
         >
           <option value="default">Default</option>
+          <option value="relevance">Relevance</option>
           <option value="year">Year</option>
           <option value="citations">Citations</option>
           <option value="title">Title (A-Z)</option>
@@ -130,8 +130,12 @@ function FiltersPanel({ filters, setFilters }) {
       </div>
 
       <div className="filter-actions">
-        <button className="apply-btn" onClick={applyFilters}>Apply Filters</button>
-        <button className="reset-btn" onClick={resetFilters}>Reset</button>
+        <button className="apply-btn" onClick={applyFilters}>
+          Apply Filters
+        </button>
+        <button className="reset-btn" onClick={resetFilters}>
+          Reset
+        </button>
       </div>
     </div>
   );

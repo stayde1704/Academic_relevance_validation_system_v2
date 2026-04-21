@@ -14,22 +14,8 @@ function MetricsPanel({ metrics, streaming }) {
       <div className="metric-item">
         <strong>Total:</strong> {metrics.total} <span> papers</span>
       </div>
-      <div>
-        <div className="metric-item" style={{ marginTop: "12px" }}>
-          <strong>— Link Validation —</strong>
-        </div>
-        <div className="metric-item">
-          <strong>Valid:</strong> {metrics.valid || 0}
-        </div>
-        <div className="metric-item">
-          <strong>Broken:</strong> {metrics.broken || 0}
-        </div>
-        <div className="metric-item">
-          <strong>Invalid Metadata:</strong> {metrics.invalid_metadata || 0}
-        </div>
-      </div>
       {useML && (
-        <div>
+      <div>
           <div className="metric-item" style={{ marginTop: "12px" }}>
             <strong>— ML Relevance —</strong>
           </div>
@@ -42,6 +28,20 @@ function MetricsPanel({ metrics, streaming }) {
           </div>
           <div className="metric-item">
             <strong>Less Relevant:</strong> {metrics.ml_irrelevant || 0}
+          </div>
+          <div>
+            <div className="metric-item" style={{ marginTop: "12px" }}>
+              <strong>— Link Validation —</strong>
+            </div>
+            <div className="metric-item">
+              <strong>Valid:</strong> {metrics.valid || 0}
+            </div>
+            <div className="metric-item">
+              <strong>Broken:</strong> {metrics.broken + metrics.valid_but_inaccessible || 0}
+            </div>
+            <div className="metric-item">
+              <strong>Invalid Metadata:</strong> {metrics.invalid_metadata || 0}
+            </div>
           </div>
         </div>
       )}

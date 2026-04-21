@@ -40,24 +40,17 @@ class RelevanceScorer:
 
     def classify(self, instruction, query, paper):
         score = self.score(instruction, query, paper)
-        # if score >= 0.87:
-        #     return "ml_relevant"
-        # elif score >= 0.70:
-        #     return "ml_less_relevant"
-        # else:
-        #     return "ml_irrelevant"
-        
-        if score >= 0.55:
+        if score >= 0.72:
             return "ml_relevant"
-        elif score >= 0.20:
+        elif score >= 0.45:
             return "ml_less_relevant"
         else:
             return "ml_irrelevant"
         
     def classify_from_score(self, score):
-        if score >= 0.55:
+        if score >= 0.72:
             return "ml_relevant"
-        elif score >= 0.25:
+        elif score >= 0.45:
             return "ml_less_relevant"
         else:
             return "ml_irrelevant"

@@ -2,12 +2,19 @@ import React from "react";
 
 function ReferenceCard({ reference }) {
   const {
-    title, year, doi, url, status, ml_relevance,
-    open_access, source, citations
+    title,
+    year,
+    doi,
+    url,
+    status,
+    ml_relevance,
+    open_access,
+    source,
+    authors,
   } = reference;
 
   const validationLabel = {
-    pending: "Validating...",
+    pending: "Pending...",
     broken: "Broken Link",
     invalid_metadata: "Invalid Metadata",
     valid: "Verified",
@@ -18,21 +25,13 @@ function ReferenceCard({ reference }) {
     skipped: "—",
     ml_relevant: "Highly Relevant",
     ml_less_relevant: "Moderately Relevant",
-    ml_irrelevant: "Low Relevance",
+    ml_irrelevant: "Less Relevant",
   };
 
   const isOA = open_access?.is_oa;
-  const journalName = source?.name || null;
-  const sourceType = source?.type || null;
-
-  // Type pill label
-  const typePillMap = {
-    "journal": "Journal",
-    "repository": "Repository",
-    "conference": "Conference",
-    "book series": "Book Series",
-  };
-  const typePill = sourceType ? (typePillMap[sourceType.toLowerCase()] || sourceType) : null;
+  const verificationLinks = reference.verification_links || {};
+  const confidence = reference.confidence_percent;
+  const docTypeLabel = reference.doc_type_label || null;
 
   function generateBibTex(ref) {
     const key = (ref.title || "citation")
@@ -69,33 +68,62 @@ function ReferenceCard({ reference }) {
 
   return (
     <div className={`reference-card ml-${ml_relevance}`}>
-
       <div className="card-top-row">
-        <div className="oa-indicator">{isOA ? "🔓" : "🔒"}</div>
-        {typePill && <span className="type-pill">{typePill}</span>}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "2px",
+          }}
+        >
+          <div className="oa-indicator">{isOA ? "🔓" : "🔒"}</div>
+          {docTypeLabel && (
+            <span
+              style={{
+                fontSize: "0.8rem",
+                color: "#6b7280",
+                textAlign: "center",
+                lineHeight: "1.2",
+              }}
+            >
+              {docTypeLabel.split(" ").map((word, i) => (
+                <span key={i} style={{ display: "block" }}>
+                  {word}
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="card-content">
         <h3>{title || "Title Not Available"}</h3>
 
-        {/* Journal / Venue */}
+        {/* Journal */}
         <div>
-          <strong>Journal:</strong>{" "}
-          {journalName ? (
-            <>
-              {journalName}
-              {/* Scopus badge placeholder — will wire to CSV/API later */}
-            </>
-          ) : "—"}
+          <strong>Venue : </strong>{" "}
+          {reference.venue || reference.source?.name || "—"}
         </div>
 
-        {year && <div><strong>Year:</strong> {year}</div>}
-
-        {citations != null && (
-          <div><strong>Citations:</strong> {citations}</div>
+        {year && (
+          <div>
+            <strong>Year:</strong> {year}
+          </div>
         )}
 
-        {doi && <div><strong>DOI:</strong> {doi}</div>}
+        {authors?.length > 0 && (
+          <div>
+            <strong>Authors:</strong> {authors.slice(0, 4).join(", ")}
+            {authors.length > 4 ? ", et al." : ""}
+          </div>
+        )}
+
+        {doi && (
+          <div>
+            <strong>DOI:</strong> {doi}
+          </div>
+        )}
 
         {url && (
           <div>
@@ -108,11 +136,17 @@ function ReferenceCard({ reference }) {
 
         <div className="status-row">
           <div className="validation-status">
-            <strong>Status:</strong> {validationLabel[status] || status}
+            <strong>Status:</strong> {validationLabel[status] || "Pending"}
           </div>
           {ml_relevance !== "skipped" && (
             <div className={`ml-status ml-${ml_relevance}`}>
-              <strong>Relevance:</strong> {mlLabel[ml_relevance] || ml_relevance}
+              <strong>Relevance:</strong>{" "}
+              {mlLabel[ml_relevance] || ml_relevance}
+              {confidence !== undefined && (
+                <span style={{ marginLeft: "8px", color: "#6b7280" }}>
+                  ({confidence}%)
+                </span>
+              )}
             </div>
           )}
         </div>

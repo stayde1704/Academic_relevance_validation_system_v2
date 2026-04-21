@@ -127,4 +127,9 @@
   border-right: 4px solid #9ca3af; /* Gray - invalid metadata */
 }
 
-
+.type-pill {
+  word-break: break-word;
+  max-width: 48px;
+  font-size: 0.7rem;
+  text-align: center;
+}
