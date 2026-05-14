@@ -55,7 +55,7 @@ AUTHOR_SIGNALS = {"by", "authored", "written"}
 TITLE_VERBS_IGNORE = {
     "need", "needs", "use", "uses", "make", "makes",
     "get", "gets", "go", "goes", "do", "does",
-    "is", "are", "was", "were", "be", "been", "being"  # ← add these
+    "is", "are", "was", "were", "be", "been", "being"  
 }
 
 def _normalize_token(token):
@@ -211,7 +211,6 @@ def parse_query(raw_query):
     # Extract author from signal words
     author = extract_author(doc)
 
-    # Doc type detection FIRST — strip from raw before anything else
     raw_lower = raw.lower()
     doc_type = None
     cleaned_raw = raw

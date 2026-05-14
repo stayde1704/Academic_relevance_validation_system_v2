@@ -136,7 +136,7 @@ def train(
     epochs=3,
     batch_size=8,
     lr=2e-5,
-    margin=0.5   # triplet loss margin
+    margin=0.5   # triplet loss margin 
 ):
     print("Loading data...")
     corpus       = load_corpus(corpus_path)

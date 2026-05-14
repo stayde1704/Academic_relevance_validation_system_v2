@@ -16,7 +16,6 @@ def check_link(url, doi=None):
         except:
             r = None
 
-        # If HEAD failed OR suspicious → fallback to GET
         if (
             r is None or
             r.status_code >= 400 or
